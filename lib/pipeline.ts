@@ -25,13 +25,20 @@ export async function runPipeline(db: DatabaseSync, deps: PipelineDeps = {}): Pr
   if (g.__goodtubeRunning) return { skipped: true };
   g.__goodtubeRunning = true;
   try {
-    await syncChannels(db, deps.seed ?? loadSeed(), deps.fetch);
-    await ingestFeeds(db, deps.fetch);
-    await enrichVideos(db, deps.fetch);
-    await scoreVideos(db, deps.scorer);
-    db.prepare(
-      "INSERT INTO settings (key, value) VALUES ('pipeline_completed_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    ).run(new Date().toISOString());
+    const sync = await syncChannels(db, deps.seed ?? loadSeed(), deps.fetch);
+    const ing = await ingestFeeds(db, deps.fetch);
+    const enr = await enrichVideos(db, deps.fetch);
+    const sc = await scoreVideos(db, deps.scorer);
+    // Counts only. Never log URLs or raw errors: the YouTube key travels in the query string.
+    const summary =
+      `handles resolved=${sync.resolved} failed=${sync.failed.length}; ` +
+      `videos added=${ing.added} feeds failed=${ing.failedFeeds}; ` +
+      `enrich calls=${enr.calls} failed=${enr.failedBatches}; ` +
+      `scored=${sc.scored} batches=${sc.batches} failed=${sc.failedBatches}`;
+    console.log(`[goodtube] pipeline done: ${summary}`);
+    const put = db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+    put.run("pipeline_last_summary", summary);
+    put.run("pipeline_completed_at", new Date().toISOString());
     return { skipped: false };
   } finally {
     g.__goodtubeRunning = false;

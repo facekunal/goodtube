@@ -39,12 +39,13 @@ export async function syncChannels(
 }
 
 /** Read every channel's RSS feed and insert unseen videos. Idempotent on video_id. */
-export async function ingestFeeds(db: DatabaseSync, f: Fetch = fetch): Promise<{ added: number }> {
+export async function ingestFeeds(db: DatabaseSync, f: Fetch = fetch): Promise<{ added: number; failedFeeds: number }> {
   const channels = db.prepare("SELECT channel_id FROM channels").all() as { channel_id: string }[];
   const insert = db.prepare(
     "INSERT INTO videos (video_id, channel_id, title, published_at, first_seen_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(video_id) DO NOTHING",
   );
   let added = 0;
+  let failedFeeds = 0;
   const now = new Date().toISOString();
   for (const { channel_id } of channels) {
     try {
@@ -52,10 +53,10 @@ export async function ingestFeeds(db: DatabaseSync, f: Fetch = fetch): Promise<{
         added += Number(insert.run(e.videoId, channel_id, e.title, e.publishedAt, now).changes);
       }
     } catch {
-      // One bad feed must not stop the run.
+      failedFeeds++; // One bad feed must not stop the run.
     }
   }
-  return { added };
+  return { added, failedFeeds };
 }
 
 const REFRESH_WINDOW_DAYS = 3;
@@ -66,7 +67,7 @@ const REFRESH_AFTER_HOURS = 6;
  * (private, deleted) is stamped enriched with embeddable = 0 and never qualifies for the feed.
  * Stats are refreshed only for recent videos so quota stays flat as the table grows.
  */
-export async function enrichVideos(db: DatabaseSync, f: Fetch = fetch): Promise<{ calls: number }> {
+export async function enrichVideos(db: DatabaseSync, f: Fetch = fetch): Promise<{ calls: number; failedBatches: number }> {
   const now = Date.now();
   const staleBefore = new Date(now - REFRESH_AFTER_HOURS * 3600e3).toISOString();
   const recentAfter = new Date(now - REFRESH_WINDOW_DAYS * 86400e3).toISOString();
@@ -85,9 +86,16 @@ export async function enrichVideos(db: DatabaseSync, f: Fetch = fetch): Promise<
   );
   const missing = db.prepare("UPDATE videos SET embeddable = 0, enriched_at = ? WHERE video_id = ?");
   let calls = 0;
+  let failedBatches = 0;
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
-    const details = await fetchVideoDetails(batch, f);
+    let details;
+    try {
+      details = await fetchVideoDetails(batch, f);
+    } catch {
+      failedBatches++; // enriched_at stays unset for these, so they are retried next run
+      continue;
+    }
     calls++;
     const stamp = new Date().toISOString();
     const got = new Set<string>();
@@ -97,5 +105,5 @@ export async function enrichVideos(db: DatabaseSync, f: Fetch = fetch): Promise<
     }
     for (const id of batch) if (!got.has(id)) missing.run(stamp, id);
   }
-  return { calls };
+  return { calls, failedBatches };
 }

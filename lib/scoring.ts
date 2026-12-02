@@ -119,11 +119,11 @@ async function scoreBatch(client: Scorer, batch: Candidate[]): Promise<ScoreRow[
   );
   const msg = await client.messages.create({
     model: SCORING_MODEL,
-    max_tokens: 4096,
+    max_tokens: 16000, // adaptive thinking shares this budget; a truncated batch is dropped and retried
     system: SYSTEM,
-    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
+    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: `Score these videos (one JSON object per line):\n${lines.join("\n")}` }],
-  } as Anthropic.MessageCreateParamsNonStreaming);
+  });
   return parseScores(msg, new Set(batch.map((b) => b.video_id)));
 }
 
@@ -131,7 +131,7 @@ async function scoreBatch(client: Scorer, batch: Candidate[]): Promise<ScoreRow[
 export async function scoreVideos(
   db: DatabaseSync,
   client: Scorer = defaultScorer(),
-): Promise<{ scored: number; batches: number }> {
+): Promise<{ scored: number; batches: number; failedBatches: number }> {
   const since = new Date(Date.now() - RECENT_DAYS * 86400e3).toISOString();
   const candidates = db
     .prepare(
@@ -153,21 +153,24 @@ export async function scoreVideos(
      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(video_id) DO NOTHING`,
   );
   let scored = 0;
+  let failedBatches = 0;
   let next = 0;
   async function worker() {
     while (next < batches.length) {
       const batch = batches[next++];
       try {
-        for (const r of await scoreBatch(client, batch)) {
+        const rows = await scoreBatch(client, batch);
+        if (rows.length < batch.length) failedBatches++; // refused, truncated or malformed: missing videos retry next run
+        for (const r of rows) {
           scored += Number(
             insert.run(r.id, r.topic_fit, r.quality, r.clickbait ? 1 : 0, JSON.stringify(r.topics), r.reason, new Date().toISOString()).changes,
           );
         }
       } catch {
-        // API error: leave the batch unscored, it is retried next run.
+        failedBatches++; // API error: leave the batch unscored, it is retried next run.
       }
     }
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, worker));
-  return { scored, batches: batches.length };
+  return { scored, batches: batches.length, failedBatches };
 }

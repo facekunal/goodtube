@@ -4,6 +4,10 @@ import { applyFeedback, FEEDBACK_KINDS, type FeedbackKind } from "@/lib/feedback
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  // Require JSON: a cross-site form cannot send application/json without a CORS preflight.
+  if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    return Response.json({ error: "content-type must be application/json" }, { status: 415 });
+  }
   const body = (await req.json().catch(() => null)) as { videoId?: unknown; kind?: unknown } | null;
   const videoId = body?.videoId;
   const kind = body?.kind;

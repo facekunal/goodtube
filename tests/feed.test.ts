@@ -127,6 +127,29 @@ describe("rankAndMix", () => {
   });
 });
 
+describe("pipeline resilience", () => {
+  it("a failed videos.list batch does not stop scoring or completion", async () => {
+    const db = openDb(":memory:");
+    db.prepare("INSERT INTO channels (channel_id, handle, title) VALUES ('UC1','@a','A')").run();
+    const t = new Date().toISOString();
+    db.prepare("INSERT INTO videos (video_id, channel_id, title, published_at, first_seen_at) VALUES ('v1','UC1','t',?,?)").run(t, t);
+    const f = (async (u: RequestInfo | URL) => {
+      const url = String(u);
+      if (url.includes("/videos?")) return new Response("boom", { status: 500 });
+      if (url.includes("feeds/videos.xml")) return new Response("<feed/>");
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    let scored = 0;
+    const scorer = { messages: { create: async () => { scored++; return { stop_reason: "end_turn", content: [] } as never; } } };
+    const r = await runPipeline(db, { seed: [], fetch: f, scorer });
+    expect(r.skipped).toBe(false);
+    const row = db.prepare("SELECT enriched_at FROM videos WHERE video_id='v1'").get() as { enriched_at: string | null };
+    expect(row.enriched_at).toBeNull(); // retried next run
+    expect(db.prepare("SELECT value FROM settings WHERE key='pipeline_last_summary'").get()).toBeTruthy();
+    expect(scored).toBe(0); // nothing eligible to score, and the run still completed
+  });
+});
+
 describe("pipeline lock", () => {
   it("does not overlap runs", async () => {
     const db = openDb(":memory:");
