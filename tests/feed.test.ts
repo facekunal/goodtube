@@ -80,6 +80,12 @@ describe("feed", () => {
     expect(getFeed(fresh, NOW)).toEqual({ status: "building" });
   });
 
+  it("reports empty (not building) once the pipeline ran and nothing qualifies", () => {
+    const empty = openDb(":memory:");
+    empty.prepare("INSERT INTO settings (key, value) VALUES ('pipeline_completed_at', 'x')").run();
+    expect(getFeed(empty, NOW)).toEqual({ status: "empty" });
+  });
+
   it("feedback moves channel and topic weights within bounds", () => {
     for (let i = 0; i < 30; i++) applyFeedback(db, "vid001", "less_like_this");
     const w = db.prepare("SELECT weight FROM topic_weights WHERE topic = 'llm'").get() as { weight: number };

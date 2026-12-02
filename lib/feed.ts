@@ -19,7 +19,7 @@ export interface FeedItem {
   reason: string;
 }
 
-export type FeedResult = { status: "building" } | { status: "ready"; date: string; items: FeedItem[] };
+export type FeedResult = { status: "building" } | { status: "empty" } | { status: "ready"; date: string; items: FeedItem[] };
 
 export function localDate(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -98,7 +98,7 @@ export function getFeed(db: DatabaseSync, now = Date.now()): FeedResult {
       now,
       topicWeights: loadTopicWeights(db),
     });
-    if (picks.length === 0) return { status: "building" };
+    if (picks.length === 0) return { status: "empty" };
     const insPick = db.prepare("INSERT INTO daily_picks (pick_date, video_id, position) VALUES (?, ?, ?)");
     const insSeen = db.prepare("INSERT INTO seen (video_id, seen_on) VALUES (?, ?) ON CONFLICT(video_id) DO NOTHING");
     db.exec("BEGIN");

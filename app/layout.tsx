@@ -1,4 +1,6 @@
-export const metadata = { title: "GoodTube" };
+import "./globals.css";
+
+export const metadata = { title: "GoodTube", description: "A calm tech and AI feed" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
