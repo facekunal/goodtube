@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoodTube: design brainstorm</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d212a; --line:#2a2f3a;
+    --text:#e6e8ec; --mute:#98a0ae; --accent:#6ea8fe; --good:#5ad19a; --warn:#f2b45a; --bad:#f07178;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:48px 24px 96px}
+  h1{font-size:2.1rem;margin:0 0 6px;letter-spacing:-.02em}
+  h2{font-size:1.4rem;margin:56px 0 12px;padding-top:24px;border-top:1px solid var(--line);letter-spacing:-.01em}
+  h3{font-size:1.05rem;margin:0 0 8px}
+  p{margin:0 0 12px}
+  .sub{color:var(--mute);margin-bottom:28px}
+  .tag{display:inline-block;font-size:.72rem;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-right:6px}
+  .tag.good{color:var(--good);border-color:#2c5a46}
+  .tag.warn{color:var(--warn);border-color:#5e4a22}
+  .tag.bad{color:var(--bad);border-color:#5e2b2f}
+  .tag.acc{color:var(--accent);border-color:#2f4a76}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .card.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .card p{color:var(--mute);font-size:.94rem}
+  .card ul{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:.92rem}
+  .card li{margin:3px 0}
+  table{width:100%;border-collapse:collapse;font-size:.92rem;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--panel2);font-weight:600;color:var(--mute);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+  tr:last-child td{border-bottom:none}
+  code{background:var(--panel2);padding:1px 6px;border-radius:5px;font:.86rem ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d6ee}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font:.84rem/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c9d6ee;margin:0 0 12px}
+  .callout{border-left:3px solid var(--accent);background:var(--panel);padding:14px 18px;border-radius:0 10px 10px 0;margin:16px 0}
+  .callout.warn{border-color:var(--warn)}
+  .callout.good{border-color:var(--good)}
+  .tick{color:var(--good)} .cross{color:var(--bad)} .mid{color:var(--warn)}
+  svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+  ol.steps{padding-left:20px} ol.steps li{margin:8px 0}
+  .phase{display:grid;grid-template-columns:90px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .phase:last-child{border:none}
+  .phase b{color:var(--accent)}
+  .toc a{color:var(--accent);text-decoration:none;margin-right:14px;font-size:.92rem}
+  footer{margin-top:64px;color:var(--mute);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>GoodTube</h1>
+<p class="sub">A calm, tech/AI-only YouTube feed you control: videos and Shorts mixed together, no search box, no brainrot.<br>
+Status: <span class="tag warn">brainstorm, not approved</span> <span class="tag">nothing built yet</span></p>
+
+<p class="toc">
+  <a href="#goal">Goal</a><a href="#findings">Findings</a><a href="#oauth">OAuth?</a><a href="#options">Options</a>
+  <a href="#arch">Architecture</a><a href="#ranking">Ranking</a><a href="#stack">Stack</a><a href="#phases">Phases</a><a href="#risks">Risks</a><a href="#questions">Open questions</a>
+</p>
+
+<!-- ============ GOAL ============ -->
+<h2 id="goal">1. What you asked for</h2>
+<div class="grid g2">
+  <div class="card">
+    <h3>Goals</h3>
+    <ul>
+      <li>Only tech / AI content (plus your other favourite subjects later)</li>
+      <li>A <b>recommended feed</b> that surfaces what is trending in AI automatically</li>
+      <li>Play videos and Shorts in the app; a mixed feed is fine</li>
+      <li>No searching required, you open it and it is already good</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Non-goals / anti-goals</h3>
+    <ul>
+      <li>Not a clone of YouTube's own algorithm or home feed</li>
+      <li>Not a downloader or an ad-stripper (against YouTube's terms)</li>
+      <li>Anti-goal: the feed drifts back into clickbait and engagement bait</li>
+      <li>No dependence on your YouTube account or watch history</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ FINDINGS ============ -->
+<h2 id="findings">2. Key findings about YouTube's APIs</h2>
+<table>
+  <tr><th>Topic</th><th>What is true</th><th>Impact on design</th></tr>
+  <tr>
+    <td><b>Public data access</b></td>
+    <td>Search, video details, channel uploads and trending are all available with a plain <b>API key</b>.</td>
+    <td>No user login needed to build the feed.</td>
+  </tr>
+  <tr>
+    <td><b>Quota</b></td>
+    <td>Default 10,000 units/day. <code>search.list</code> costs <b>100</b> units (about 100 searches/day). <code>videos.list</code>, <code>channels.list</code> and <code>playlistItems.list</code> cost <b>1</b>.</td>
+    <td>Avoid <code>search.list</code> as the main engine. Use cheap calls and RSS.</td>
+  </tr>
+  <tr>
+    <td><b>Channel RSS feeds</b></td>
+    <td><code>youtube.com/feeds/videos.xml?channel_id=UC…</code> lists a channel's latest ~15 uploads. Free, no key, no quota.</td>
+    <td>Backbone of the feed. Then batch the IDs into <code>videos.list</code> (50 per call, 1 unit) for views, likes and duration.</td>
+  </tr>
+  <tr>
+    <td><b>Recommendation feed</b></td>
+    <td>YouTube's personalised home feed is <b>not exposed</b> by the API, even with OAuth.</td>
+    <td>We must build our own ranking. That is the point of the app anyway.</td>
+  </tr>
+  <tr>
+    <td><b>Shorts</b></td>
+    <td>No official "Shorts only" filter. Shorts can now be up to 3 minutes (since Oct 2024), so duration alone is not exact. A known trick: a channel's Shorts playlist ID is its <code>UC…</code> ID with <code>UC</code> swapped for <code>UUSH</code>. It is unofficial and could break.</td>
+    <td>Treat Shorts detection as a heuristic: Shorts playlist first, duration under 3 min as fallback. Make it a swappable module.</td>
+  </tr>
+  <tr>
+    <td><b>Playback</b></td>
+    <td>The official <b>IFrame Player API</b> is allowed and supports autoplay, mute and events. Some videos disable embedding. <code>youtube-nocookie.com</code> reduces tracking.</td>
+    <td>Play only in the embedded player. Skip videos that refuse embedding. Do not hide or strip ads or the player.</td>
+  </tr>
+  <tr>
+    <td><b>Terms of service</b></td>
+    <td>The YouTube API Services policy limits how long cached API data can be kept and requires attribution and a working link to the video. Check the current wording before launch.</td>
+    <td>Store IDs and our own scores long-term; refresh cached metadata regularly.</td>
+  </tr>
+</table>
+
+<!-- ============ OAUTH ============ -->
+<h2 id="oauth">3. Do you need to log in with YouTube (OAuth)?</h2>
+<div class="callout good">
+  <b>No, not for v1.</b> Everything the feed needs is public data, so an API key is enough.
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h3><span class="tick">✓</span> What OAuth would give you</h3>
+    <ul>
+      <li>Import your existing subscriptions as the starting channel list</li>
+      <li>Read your liked videos and playlists as taste signals</li>
+      <li>Save videos to a playlist on your account</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3><span class="cross">✗</span> What OAuth would not give you</h3>
+    <ul>
+      <li>YouTube's own recommendations or home feed</li>
+      <li>Your watch history</li>
+      <li>Any way to filter out what the YouTube app shows you</li>
+    </ul>
+  </div>
+</div>
+<div class="callout warn">
+  <b>Optional later (v2):</b> one-time "Import my subscriptions" with the read-only scope <code>youtube.readonly</code>. It saves typing a channel list but adds Google consent-screen setup and token handling. A plain subscriptions CSV export from Google Takeout does the same job with no OAuth.
+</div>
+<p>One side effect to know about: if you are signed in to YouTube in the same browser, embedded plays may count toward your YouTube watch history and shape the recommendations in the real YouTube app. Using the no-cookie embed domain reduces this. It is worth testing.</p>
+
+<!-- ============ OPTIONS ============ -->
+<h2 id="options">4. The options</h2>
+<div class="grid g3">
+  <div class="card">
+    <h3>A. Seed channels only</h3>
+    <p>A curated list of ~30 tech/AI channels (you edit it). The app reads new uploads from their RSS feeds and ranks them.</p>
+    <ul>
+      <li><span class="tick">+</span> Cleanest feed, most reliable</li>
+      <li><span class="tick">+</span> Zero quota cost, no key for the feed itself</li>
+      <li><span class="tick">+</span> Smallest to build</li>
+      <li><span class="cross">−</span> No discovery of new creators</li>
+      <li><span class="cross">−</span> Misses "blowing up today" videos from channels not on the list</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>B. Trend-driven discovery</h3>
+    <p>Pull trending topics from Hacker News, r/LocalLLaMA, arXiv, GitHub trending, and YouTube's tech category. Find and rank matching videos.</p>
+    <ul>
+      <li><span class="tick">+</span> Fresh, surprising, truly "what's trending"</li>
+      <li><span class="cross">−</span> Noisy, with no trusted anchor the feed drifts toward junk</li>
+      <li><span class="cross">−</span> Needs search, so the quota is tight</li>
+      <li><span class="cross">−</span> More moving parts, more things to break</li>
+    </ul>
+  </div>
+  <div class="card rec">
+    <h3>C. Seeds + daily discovery <span class="tag acc">recommended</span></h3>
+    <p>A is the base. Once a day a job runs B's trend signals, finds videos and channels you don't follow, and Claude scores them. The best few appear labelled "new", with a one-tap follow.</p>
+    <ul>
+      <li><span class="tick">+</span> Clean base plus real discovery</li>
+      <li><span class="tick">+</span> Stays within quota (about 5 to 20 searches/day)</li>
+      <li><span class="tick">+</span> Build A first, add discovery as step 2</li>
+      <li><span class="mid">~</span> A bit more work than A</li>
+    </ul>
+  </div>
+</div>
+
+<p style="margin-top:20px"><b>Second axis: does it learn from you?</b></p>
+<table>
+  <tr><th>Mode</th><th>How it works</th><th>Verdict</th></tr>
+  <tr><td>Fixed, curated</td><td>Same ranking for everyone. You only edit the channel list.</td><td>Simplest; fine for v1 if you want it minimal.</td></tr>
+  <tr><td>Learns from taps <span class="tag acc">recommended</span></td><td>👍 / 👎 / "less like this" / "hide channel" are stored locally and adjust topic and channel weights.</td><td>Small extra work and it keeps the feed matching your taste.</td></tr>
+  <tr><td>Learns from watch time</td><td>Tracks how long you watch each item.</td><td>Later; can create the same engagement loop you are trying to escape.</td></tr>
+</table>
+
+<!-- ============ ARCHITECTURE ============ -->
+<h2 id="arch">5. Architecture (option C)</h2>
+
+<svg viewBox="0 0 940 430" width="100%" role="img" aria-label="Architecture diagram" style="background:var(--panel);border:1px solid var(--line);border-radius:12px">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#98a0ae"/>
+    </marker>
+  </defs>
+  <!-- sources -->
+  <g font-size="13" fill="#e6e8ec">
+    <text x="24" y="28" fill="#98a0ae" font-size="11" letter-spacing="1">SOURCES</text>
+    <rect x="24" y="40" width="190" height="52" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="40" y="62">Channel RSS feeds</text><text x="40" y="80" fill="#98a0ae" font-size="11">seed list, free, no quota</text>
+    <rect x="24" y="108" width="190" height="52" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="40" y="130">YouTube Data API</text><text x="40" y="148" fill="#98a0ae" font-size="11">videos.list, 1 unit / 50 videos</text>
+    <rect x="24" y="176" width="190" height="52" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="40" y="198">Trend signals</text><text x="40" y="216" fill="#98a0ae" font-size="11">HN, Reddit, arXiv, GitHub</text>
+    <rect x="24" y="244" width="190" height="52" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="40" y="266">YouTube search</text><text x="40" y="284" fill="#98a0ae" font-size="11">daily, capped (100 units each)</text>
+  </g>
+  <!-- job -->
+  <g font-size="13" fill="#e6e8ec">
+    <text x="290" y="28" fill="#98a0ae" font-size="11" letter-spacing="1">BACKEND (SCHEDULED JOB, EVERY ~30 MIN)</text>
+    <rect x="290" y="40" width="210" height="62" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="306" y="64">1. Ingest</text><text x="306" y="84" fill="#98a0ae" font-size="11">fetch, dedupe, classify</text>
+    <rect x="290" y="124" width="210" height="62" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="306" y="148">2. Enrich</text><text x="306" y="168" fill="#98a0ae" font-size="11">stats, duration, short or long</text>
+    <rect x="290" y="208" width="210" height="62" rx="8" fill="#1d212a" stroke="#6ea8fe"/><text x="306" y="232">3. Score (Claude Haiku)</text><text x="306" y="252" fill="#98a0ae" font-size="11">topic fit, quality, clickbait</text>
+    <rect x="290" y="292" width="210" height="62" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="306" y="316">4. Rank &amp; mix</text><text x="306" y="336" fill="#98a0ae" font-size="11">recency x quality x your taste</text>
+  </g>
+  <!-- store -->
+  <g font-size="13" fill="#e6e8ec">
+    <text x="575" y="28" fill="#98a0ae" font-size="11" letter-spacing="1">STORAGE</text>
+    <rect x="575" y="40" width="150" height="314" rx="8" fill="#1d212a" stroke="#2a2f3a"/>
+    <text x="591" y="66">SQLite</text>
+    <text x="591" y="96" fill="#98a0ae" font-size="11">channels</text>
+    <text x="591" y="118" fill="#98a0ae" font-size="11">videos</text>
+    <text x="591" y="140" fill="#98a0ae" font-size="11">scores</text>
+    <text x="591" y="162" fill="#98a0ae" font-size="11">topics</text>
+    <text x="591" y="184" fill="#98a0ae" font-size="11">feedback (👍 👎 hide)</text>
+    <text x="591" y="206" fill="#98a0ae" font-size="11">seen / dismissed</text>
+  </g>
+  <!-- app -->
+  <g font-size="13" fill="#e6e8ec">
+    <text x="800" y="28" fill="#98a0ae" font-size="11" letter-spacing="1">WEB APP</text>
+    <rect x="800" y="40" width="120" height="62" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="814" y="64">Feed API</text><text x="814" y="84" fill="#98a0ae" font-size="11">GET /feed</text>
+    <rect x="800" y="124" width="120" height="100" rx="8" fill="#1d212a" stroke="#6ea8fe"/><text x="814" y="148">UI</text><text x="814" y="168" fill="#98a0ae" font-size="11">mixed feed</text><text x="814" y="186" fill="#98a0ae" font-size="11">swipe for Shorts</text><text x="814" y="204" fill="#98a0ae" font-size="11">tap feedback</text>
+    <rect x="800" y="246" width="120" height="62" rx="8" fill="#1d212a" stroke="#2a2f3a"/><text x="814" y="270">YouTube</text><text x="814" y="288" fill="#98a0ae" font-size="11">IFrame player</text>
+  </g>
+  <!-- arrows -->
+  <g stroke="#98a0ae" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+    <path d="M214 66 H290"/><path d="M214 134 H290"/><path d="M214 202 H290"/><path d="M214 270 H290"/>
+    <path d="M395 102 V124"/><path d="M395 186 V208"/><path d="M395 270 V292"/>
+    <path d="M500 323 H537 V250 H575"/>
+    <path d="M725 71 H800"/>
+    <path d="M860 102 V124"/>
+    <path d="M860 224 V246"/>
+  </g>
+  <path d="M800 190 H760 V320 H725" stroke="#98a0ae" stroke-width="1.5" fill="none" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+  <text x="640" y="392" fill="#98a0ae" font-size="11">dashed = your taps flow back into storage and change future ranking</text>
+  <text x="24" y="392" fill="#98a0ae" font-size="11">Discovery pass (daily): trend signals → capped YouTube search → same pipeline, items marked "new".</text>
+</svg>
+
+<h3 style="margin-top:28px">Data model (SQLite)</h3>
+<pre>channels(id, title, followed, source: seed|discovered, weight)
+videos(id, channel_id, title, published_at, duration_s, is_short, views, likes, embeddable, fetched_at)
+scores(video_id, topic_fit, quality, clickbait, summary, scored_at)
+topics(name, weight)                      -- "LLM agents", "RAG", "open-source models" ...
+feedback(video_id, kind: like|dislike|hide_channel|less_like_this, at)
+seen(video_id, at)</pre>
+
+<h3>How the feed reads in the UI</h3>
+<div class="grid g2">
+  <div class="card">
+    <h3>Desktop</h3>
+    <p>Scrolling list of cards: thumbnail, title, channel, "why you're seeing this" (one line from Claude), and 👍 👎 ⋯. Click to play inline in the embedded player. Shorts show as a vertical-ratio card.</p>
+  </div>
+  <div class="card">
+    <h3>Phone</h3>
+    <p>Full-screen vertical swipe, like Shorts but only your sources. Long videos appear as a 16:9 card in the same stream. Swipe up is next, a tap opens full playback.</p>
+  </div>
+</div>
+
+<!-- ============ RANKING ============ -->
+<h2 id="ranking">6. Ranking: how the anti-brainrot filter works</h2>
+<ol class="steps">
+  <li><b>Cheap filters first (free):</b> not embeddable, wrong language, already seen, hidden channel, shorter than 20 seconds.</li>
+  <li><b>Claude Haiku scoring (pennies/day):</b> send title, channel and description snippet (plus a transcript snippet later, optionally). Get back <code>topic_fit</code> (0–1), <code>quality</code> (0–1), <code>clickbait</code> flag and a one-line reason. Scores are cached in the database, so each video is scored once.</li>
+  <li><b>Blend:</b> <code>score = quality × topic_fit × recency_decay × channel_weight × (1 + engagement_vs_channel_norm)</code>. Engagement is measured against the channel's own average, so big channels do not always win.</li>
+  <li><b>Mix:</b> cap videos per channel per page, limit "new" discoveries to about 1 in 5, and guarantee a Shorts/long ratio you can set.</li>
+  <li><b>Learn:</b> 👍 raises topic and channel weights, 👎 and "less like this" lower them, "hide channel" removes it.</li>
+</ol>
+<div class="callout">
+  <b>Anti-goal guard:</b> there is no infinite scroll by default. The feed is a finite "today's picks" page of about 30 items, then it ends. That is the simplest structural defence against the doomscroll loop you are trying to leave.
+</div>
+
+<!-- ============ STACK ============ -->
+<h2 id="stack">7. Tech stack (my calls, change any of them)</h2>
+<table>
+  <tr><th>Layer</th><th>Choice</th><th>Why</th></tr>
+  <tr><td>App</td><td>Next.js (TypeScript)</td><td>One codebase for UI and feed API; easy local run and later deploy.</td></tr>
+  <tr><td>Database</td><td>SQLite (via better-sqlite3 or Drizzle)</td><td>Single user, local first, zero setup.</td></tr>
+  <tr><td>Ingest job</td><td>Node script run by cron / <code>node-cron</code></td><td>Simple. Runs every ~30 min, discovery pass daily.</td></tr>
+  <tr><td>Scoring</td><td>Claude Haiku 5.5 (<code>claude-haiku-5-5</code>) via the API</td><td>Cheap and fast for hundreds of short classifications a day.</td></tr>
+  <tr><td>Player</td><td>YouTube IFrame Player API, no-cookie domain</td><td>The only compliant way to play inside your own UI.</td></tr>
+  <tr><td>Secrets</td><td><code>.env.local</code> with a YouTube API key and an Anthropic key</td><td>Keys stay on the server and never reach the browser.</td></tr>
+  <tr><td>Hosting</td><td>Local first. Later a small VPS or Fly.io, or a home Mac with Tailscale for phone access</td><td>Single-user app; no need for scale.</td></tr>
+</table>
+<p style="margin-top:12px"><b>Rough running cost:</b> YouTube API free (inside quota), Claude Haiku a few cents per day, hosting free locally.</p>
+
+<!-- ============ PHASES ============ -->
+<h2 id="phases">8. Build phases</h2>
+<div class="card">
+  <div class="phase"><b>Phase 1</b><div><b>Feed from seeds (option A).</b> Starter channel list, RSS ingest, <code>videos.list</code> enrichment, simple recency + engagement ranking, a feed page that plays videos in the embedded player. Usable on day one.</div></div>
+  <div class="phase"><b>Phase 2</b><div><b>Claude scoring and feedback.</b> Topic fit, quality and clickbait scoring, 👍 👎 hide, "why you're seeing this", the finite daily page.</div></div>
+  <div class="phase"><b>Phase 3</b><div><b>Shorts experience.</b> Shorts detection, vertical swipe player, mixed ratio control.</div></div>
+  <div class="phase"><b>Phase 4</b><div><b>Daily discovery (option C).</b> Trend signals, capped search, "new" cards, one-tap follow.</div></div>
+  <div class="phase"><b>Later</b><div>Subscriptions import (CSV or OAuth), more topics, phone access, email or push "today's picks".</div></div>
+</div>
+
+<!-- ============ RISKS ============ -->
+<h2 id="risks">9. Risks and how to handle them</h2>
+<table>
+  <tr><th>Risk</th><th>Likelihood</th><th>Mitigation</th></tr>
+  <tr><td>Shorts detection (<code>UUSH</code> trick) stops working</td><td><span class="tag warn">medium</span></td><td>Duration fallback, isolated in one module; a mislabelled Short is harmless in a mixed feed.</td></tr>
+  <tr><td>Quota exhausted by discovery</td><td><span class="tag good">low</span></td><td>Hard daily cap on searches; the feed still works from RSS if the quota is hit.</td></tr>
+  <tr><td>Some videos refuse embedding</td><td><span class="tag warn">medium</span></td><td>Store the <code>embeddable</code> flag and filter them out before ranking.</td></tr>
+  <tr><td>Feed drifts into hype and clickbait</td><td><span class="tag warn">medium</span></td><td>Seed-channel anchor, Claude clickbait flag, limit "new" items to 1 in 5, finite page.</td></tr>
+  <tr><td>Embedded plays affect your real YouTube recommendations</td><td><span class="tag warn">medium</span></td><td>No-cookie domain, test it, or use a separate browser profile for GoodTube.</td></tr>
+  <tr><td>Terms of service on caching data</td><td><span class="tag good">low</span></td><td>Keep only IDs and our own scores long-term; refresh metadata; review the policy before any public deploy.</td></tr>
+  <tr><td>Making it public later raises the bar</td><td><span class="tag warn">medium</span></td><td>Personal use is simple. A public app would need an API quota extension audit and a privacy policy.</td></tr>
+</table>
+
+<!-- ============ QUESTIONS ============ -->
+<h2 id="questions">10. Decisions I need from you</h2>
+<ol class="steps">
+  <li><b>Approach:</b> A, B or C? <i>My pick: C, building A first.</i></li>
+  <li><b>Learning:</b> fixed feed, or learns from your taps? <i>My pick: learns from taps.</i></li>
+  <li><b>Seed channels:</b> which 5 to 10 channels do you already trust? Should I propose a starter 30 for you to trim?</li>
+  <li><b>Topics beyond AI:</b> anything else you want on day one (dev tools, security, startups, science)?</li>
+  <li><b>Where you will use it:</b> laptop only, or phone too? (Phone changes hosting and the swipe UI priority.)</li>
+  <li><b>Finite daily page vs endless scroll:</b> are you OK with the feed ending after about 30 items?</li>
+  <li><b>Brainrot, in your words:</b> what exactly felt bad? (Reaction thumbnails, hot takes, shorts loops?) This tunes the clickbait prompt.</li>
+</ol>
+
+<footer>Written 2026-12-02 · local file, not published · API facts (quota, Shorts length, embed rules) should be re-checked against YouTube's current docs before building.</footer>
+</div>
+</body>
+</html>
