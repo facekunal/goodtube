@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Feed, FeedbackKind } from "./model";
+import { loadFeed, sendFeedback, type Feed, type FeedbackKind, type Notice } from "./model";
 
 export function useFeed() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [playing, setPlaying] = useState<string | null>(null); // one iframe at a time
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/feed", { cache: "no-store" });
-    setFeed(await res.json());
+    const next = await loadFeed();
+    if (next) {
+      setFeed(next);
+      setNotice((n) => (n?.kind === "load" ? null : n));
+    } else {
+      setNotice({ kind: "load" });
+    }
   }, []);
 
   useEffect(() => {
@@ -22,7 +28,13 @@ export function useFeed() {
 
   const send = useCallback(
     async (videoId: string, kind: FeedbackKind) => {
-      await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ videoId, kind }) });
+      const saved = await sendFeedback(videoId, kind);
+      if (!saved) {
+        // The list and the player are only changed after the server confirms, so there is nothing to undo here.
+        setNotice({ kind: "action", videoId, action: kind });
+        return;
+      }
+      setNotice((n) => (n?.kind === "action" ? null : n));
       if (kind !== "like") {
         setPlaying((p) => (p === videoId ? null : p));
         await load();
@@ -33,5 +45,5 @@ export function useFeed() {
 
   const play = useCallback((videoId: string) => setPlaying(videoId), []);
 
-  return { feed, playing, play, send };
+  return { feed, playing, play, send, load, notice };
 }
