@@ -41,15 +41,17 @@ function FeedBody({
 
   return (
     <>
-      {feed.items.map((it) => (
-        <Card
-          key={it.videoId}
-          item={it}
-          playing={playing === it.videoId}
-          onPlay={() => onPlay(it.videoId)}
-          onAction={(kind) => onAction(it.videoId, kind)}
-        />
-      ))}
+      <div className="feed">
+        {feed.items.map((it) => (
+          <Card
+            key={it.videoId}
+            item={it}
+            playing={playing === it.videoId}
+            onPlay={() => onPlay(it.videoId)}
+            onAction={(kind) => onAction(it.videoId, kind)}
+          />
+        ))}
+      </div>
       <FeedState kind="end" />
     </>
   );

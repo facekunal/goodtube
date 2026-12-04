@@ -14,7 +14,7 @@ export function Card({
   onAction: (kind: FeedbackKind) => void;
 }) {
   return (
-    <article className="card">
+    <article className={item.isShort ? "card short" : "card"}>
       <Player item={item} playing={playing} onPlay={onPlay} />
       <div className="body">
         <p className="title">{item.title}</p>
