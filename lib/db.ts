@@ -1,0 +1,78 @@
+import "server-only";
+import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
+import path from "node:path";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS channels (
+  channel_id TEXT PRIMARY KEY,
+  handle TEXT UNIQUE,
+  title TEXT,
+  topic_note TEXT,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  weight REAL NOT NULL DEFAULT 1.0
+);
+CREATE TABLE IF NOT EXISTS videos (
+  video_id TEXT PRIMARY KEY,
+  channel_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  published_at TEXT NOT NULL,
+  views INTEGER,
+  likes INTEGER,
+  duration_sec INTEGER,
+  embeddable INTEGER NOT NULL DEFAULT 0,
+  enriched_at TEXT,
+  first_seen_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS videos_published ON videos(published_at);
+CREATE TABLE IF NOT EXISTS scores (
+  video_id TEXT PRIMARY KEY,
+  topic_fit REAL NOT NULL,
+  quality REAL NOT NULL,
+  clickbait INTEGER NOT NULL,
+  topics TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  scored_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS topic_weights (
+  topic TEXT PRIMARY KEY,
+  weight REAL NOT NULL DEFAULT 1.0
+);
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  video_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS seen (
+  video_id TEXT PRIMARY KEY,
+  seen_on TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS daily_picks (
+  pick_date TEXT NOT NULL,
+  video_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (pick_date, video_id)
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`;
+
+export function openDb(file: string): DatabaseSync {
+  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+  db.exec(SCHEMA);
+  return db;
+}
+
+const g = globalThis as unknown as { __goodtubeDb?: DatabaseSync };
+
+export function getDb(): DatabaseSync {
+  if (!g.__goodtubeDb) {
+    g.__goodtubeDb = openDb(process.env.GOODTUBE_DB ?? path.join(process.cwd(), "data", "goodtube.db"));
+  }
+  return g.__goodtubeDb;
+}
