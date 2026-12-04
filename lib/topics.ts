@@ -1,4 +1,4 @@
-/** Fixed topic vocabulary: Haiku tags each video from this set, feedback adjusts weights per topic. */
+/** Fixed topic vocabulary: the scorer tags each video from this set, feedback adjusts weights per topic. */
 export const TOPICS = [
   "llm",
   "ai-research",

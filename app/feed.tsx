@@ -9,7 +9,6 @@ interface Item {
   thumbnail: string;
   isShort: boolean;
   durationSec: number | null;
-  reason: string;
 }
 type Feed = { status: "building" } | { status: "empty" } | { status: "ready"; date: string; items: Item[] };
 
@@ -43,9 +42,9 @@ export default function FeedView() {
   }
 
   if (!feed) return <p className="empty">Loading…</p>;
-  if (feed.status === "building") return <p className="empty">Building today&apos;s picks… this takes about a minute the first time.</p>;
+  if (feed.status === "building") return <p className="empty">Building today&apos;s picks… this takes a few minutes the first time.</p>;
   if (feed.status === "empty")
-    return <p className="empty">No videos qualified yet. Check that both keys are set in .env.local and look at the server log.</p>;
+    return <p className="empty">No videos qualified yet. Check the keys in .env or .env.local and look at the server log.</p>;
   if (feed.items.length === 0) return <p className="end">Nothing left today. Come back tomorrow.</p>;
 
   return (
@@ -72,7 +71,6 @@ export default function FeedView() {
               {it.channel} · {fmt(it.durationSec)}
               {it.isShort && <span className="badge">Short</span>}
             </div>
-            {it.reason && <p className="why">Why you&apos;re seeing this: {it.reason}</p>}
             <div className="actions">
               <button className="act" onClick={() => send(it.videoId, "like")}>Like</button>
               <button className="act" onClick={() => send(it.videoId, "dislike")}>Dislike</button>

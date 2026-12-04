@@ -16,7 +16,6 @@ export interface FeedItem {
   thumbnail: string;
   isShort: boolean;
   durationSec: number | null;
-  reason: string;
 }
 
 export type FeedResult = { status: "building" } | { status: "empty" } | { status: "ready"; date: string; items: FeedItem[] };
@@ -116,16 +115,15 @@ export function getFeed(db: DatabaseSync, now = Date.now()): FeedResult {
   // Read path applies hidden/embeddable/feedback filters again, so hiding a channel takes effect inside today's page.
   const rows = db
     .prepare(
-      `SELECT v.video_id, v.title, v.duration_sec, c.title AS channel, s.reason
+      `SELECT v.video_id, v.title, v.duration_sec, c.title AS channel
        FROM daily_picks p
        JOIN videos v ON v.video_id = p.video_id
        JOIN channels c ON c.channel_id = v.channel_id
-       LEFT JOIN scores s ON s.video_id = v.video_id
        WHERE p.pick_date = ? AND c.hidden = 0 AND v.embeddable = 1
          AND v.video_id NOT IN (SELECT video_id FROM feedback WHERE kind IN ('dislike', 'less_like_this'))
        ORDER BY p.position`,
     )
-    .all(date) as { video_id: string; title: string; duration_sec: number | null; channel: string; reason: string | null }[];
+    .all(date) as { video_id: string; title: string; duration_sec: number | null; channel: string }[];
   return {
     status: "ready",
     date,
@@ -136,7 +134,6 @@ export function getFeed(db: DatabaseSync, now = Date.now()): FeedResult {
       thumbnail: `https://i.ytimg.com/vi/${r.video_id}/hqdefault.jpg`,
       isShort: isShort({ durationSec: r.duration_sec }),
       durationSec: r.duration_sec,
-      reason: r.reason ?? "",
     })),
   };
 }

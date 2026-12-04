@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb } from "@/lib/db";
 import { getFeed, setShortsRatio } from "@/lib/feed";
 import { applyFeedback } from "@/lib/feedback";
@@ -140,7 +140,7 @@ describe("pipeline resilience", () => {
       return Response.json({ items: [] });
     }) as unknown as typeof fetch;
     let scored = 0;
-    const scorer = { messages: { create: async () => { scored++; return { stop_reason: "end_turn", content: [] } as never; } } };
+    const scorer = { fetch: (async () => { scored++; return Response.json({}); }) as unknown as typeof fetch };
     const r = await runPipeline(db, { seed: [], fetch: f, scorer });
     expect(r.skipped).toBe(false);
     const row = db.prepare("SELECT enriched_at FROM videos WHERE video_id='v1'").get() as { enriched_at: string | null };
@@ -156,11 +156,27 @@ describe("pipeline lock", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const f = (async () => { await gate; return new Response("{}"); }) as unknown as typeof fetch;
-    const scorer = { messages: { create: async () => ({ stop_reason: "end_turn", content: [] }) as never } };
+    const scorer = { fetch: (async () => Response.json({})) as unknown as typeof fetch };
     const first = runPipeline(db, { seed: [{ handle: "@x" }], fetch: f, scorer });
     const second = await runPipeline(db, { seed: [], fetch: f, scorer });
     expect(second.skipped).toBe(true);
     release();
     expect((await first).skipped).toBe(false);
+  });
+});
+
+describe("pipeline without a working scorer", () => {
+  it("still completes, so the feed leaves 'building'", async () => {
+    vi.stubEnv("SCORER_URL", "not a url");
+    try {
+      const db = openDb(":memory:");
+      const r = await runPipeline(db, { seed: [] });
+      expect(r.skipped).toBe(false);
+      expect(getFeed(db)).toEqual({ status: "empty" });
+      const summary = db.prepare("SELECT value FROM settings WHERE key = 'pipeline_last_summary'").get() as { value: string };
+      expect(summary.value).toContain("scoring unavailable");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

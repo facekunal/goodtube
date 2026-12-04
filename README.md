@@ -2,21 +2,23 @@
 
 A calm, tech/AI-only YouTube feed you control: videos and Shorts mixed together, no search box, no brainrot.
 
-V1 builds a finite page of about 30 picks per day from a list of seed channels. Claude Haiku scores each video once, and your likes, dislikes and hides tune the ranking. Design: [docs/goodtube_design_brainstorm.html](docs/goodtube_design_brainstorm.html) (download and open locally).
+V1 builds a finite page of about 30 picks per day from a list of seed channels. A classifier model (Featherless Simple Jev) scores each video once, and your likes, dislikes and hides tune the ranking. Design: [docs/goodtube_design_brainstorm.html](docs/goodtube_design_brainstorm.html) (download and open locally).
 
 ## Run it
 
-Needs Node 22.13+ (`.nvmrc` says 24), a [YouTube Data API key](https://console.cloud.google.com/apis/credentials) and an Anthropic API key.
+Needs Node 22.13+ (`.nvmrc` says 24) and a [YouTube Data API key](https://console.cloud.google.com/apis/credentials).
 
 ```bash
 npm install
-cp .env.example .env.local   # then put your two keys in .env.local
+cp .env.example .env.local   # then put your YouTube key in .env.local
 npm run dev                  # http://localhost:3000
 ```
 
-The first ingest starts with the server, then repeats about every 30 minutes. The page shows "Building today's picks" until it finishes (about a minute).
+The first ingest starts with the server, then repeats about every 30 minutes. The page shows "Building today's picks" until it finishes (a few minutes on the first run: videos are scored one at a time).
 
 `.env.local` is gitignored. Keys are read only in server code (`import "server-only"`); the browser never sees them.
+
+Scoring uses the free [Simple Jev](https://featherless.ai/simple-jev/) demo by default (beta, 2 requests per second, no key). It sends each video's channel name, title, length and view count to Featherless; your likes and history are not sent. For the hosted API, set `SCORER_URL`, `SCORER_API_KEY` and optionally `SCORER_MODEL` (see `.env.example`).
 
 ## How it works
 
@@ -24,7 +26,7 @@ The first ingest starts with the server, then repeats about every 30 minutes. Th
 2. Ingest reads each channel's RSS feed (free), dedupes on video ID.
 3. Enrich calls `videos.list` in batches of 50 for views, likes, duration and `embeddable`. A video missing from the response is treated as not embeddable.
 4. Cheap filters: not embeddable, already seen, hidden channel, under 20 seconds.
-5. Haiku scores topic fit, quality, clickbait and a one-line reason, batched, once per video.
+5. The classifier scores topic fit, quality, clickbait and topic tags, one request per video, once. It writes no text, so there is no "why you're seeing this" line yet.
 6. Ranking: `quality x topic_fit x recency_decay x channel_weight x topic_weight x (1 + engagement)`, 3 per channel max, Shorts/long mix (default 30% Shorts; `POST /api/settings {"shortsRatio": 0.2}`).
 7. The day's page is saved, and its videos are marked seen so they do not come back tomorrow.
 
