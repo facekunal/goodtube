@@ -11,10 +11,12 @@ Needs Node 22.13+ (`.nvmrc` says 24) and a [YouTube Data API key](https://consol
 ```bash
 npm install
 cp .env.example .env.local   # then put your YouTube key in .env.local
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3000, or your PORT
 ```
 
-The first ingest starts with the server, then repeats about every 30 minutes. The page shows "Building today's picks" until it finishes (a few minutes on the first run: videos are scored one at a time).
+The first ingest starts with the server, then repeats every 30 minutes (change with `RSS_REFRESH_MINUTES`, 5 to 1440). The page shows "Building today's picks" until it finishes (a few minutes on the first run: videos are scored one at a time).
+
+Set `PORT` to serve on another port. It works in the shell (`PORT=4000 npm run dev`), `.env.local` or `.env`, in that order of priority. Restart the server after changing either setting.
 
 `.env.local` is gitignored. Keys are read only in server code (`import "server-only"`); the browser never sees them.
 
