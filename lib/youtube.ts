@@ -17,6 +17,11 @@ export interface VideoDetails {
   likes: number | null;
   durationSec: number | null;
   embeddable: boolean;
+  // Snippet fields, used by discovery to place a video under its channel. Absent when YouTube omits them.
+  title?: string;
+  channelId?: string;
+  channelTitle?: string;
+  publishedAt?: string;
 }
 
 /** Resolve @handle -> channel (1 quota unit). Returns null if not found. */
@@ -61,12 +66,14 @@ export function parseDuration(iso: string): number {
 export async function fetchVideoDetails(ids: string[], f: Fetch = fetch): Promise<VideoDetails[]> {
   if (ids.length === 0) return [];
   if (ids.length > 50) throw new Error("videos.list accepts at most 50 ids");
-  const url = `${API}/videos?part=contentDetails,statistics,status&id=${ids.join(",")}&key=${requireKey("YOUTUBE_API_KEY")}`;
+  // snippet is part of the same 1-unit call, so it adds no quota cost.
+  const url = `${API}/videos?part=contentDetails,statistics,status,snippet&id=${ids.join(",")}&key=${requireKey("YOUTUBE_API_KEY")}`;
   const res = await f(url);
   if (!res.ok) throw new Error(`videos.list failed: HTTP ${res.status}`);
   const json = (await res.json()) as {
     items?: {
       id: string;
+      snippet?: { title?: string; channelId?: string; channelTitle?: string; publishedAt?: string };
       contentDetails?: { duration?: string };
       statistics?: { viewCount?: string; likeCount?: string };
       status?: { embeddable?: boolean };
@@ -78,5 +85,9 @@ export async function fetchVideoDetails(ids: string[], f: Fetch = fetch): Promis
     likes: it.statistics?.likeCount != null ? Number(it.statistics.likeCount) : null,
     durationSec: it.contentDetails?.duration ? parseDuration(it.contentDetails.duration) : null,
     embeddable: it.status?.embeddable === true,
+    title: it.snippet?.title,
+    channelId: it.snippet?.channelId,
+    channelTitle: it.snippet?.channelTitle,
+    publishedAt: it.snippet?.publishedAt,
   }));
 }

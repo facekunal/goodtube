@@ -6,9 +6,11 @@ interface Item {
   videoId: string;
   title: string;
   channel: string;
+  channelId: string;
   thumbnail: string;
   isShort: boolean;
   durationSec: number | null;
+  fromHn: boolean;
 }
 type Feed = { status: "building" } | { status: "empty" } | { status: "ready"; date: string; items: Item[] };
 
@@ -17,6 +19,7 @@ const fmt = (s: number | null) => (s == null ? "" : s >= 3600 ? `${Math.floor(s 
 export default function FeedView() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [playing, setPlaying] = useState<string | null>(null); // one iframe at a time
+  const [following, setFollowing] = useState<Set<string>>(new Set()); // video ids whose channel was followed this session
 
   const load = useCallback(async () => {
     const res = await fetch("/api/feed", { cache: "no-store" });
@@ -39,6 +42,11 @@ export default function FeedView() {
       if (playing === videoId) setPlaying(null);
       await load();
     }
+  }
+
+  async function follow(videoId: string) {
+    const res = await fetch("/api/follow", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ videoId }) });
+    if (res.ok) setFollowing((s) => new Set(s).add(videoId));
   }
 
   if (!feed) return <p className="empty">Loading…</p>;
@@ -70,12 +78,19 @@ export default function FeedView() {
             <div className="meta">
               {it.channel} · {fmt(it.durationSec)}
               {it.isShort && <span className="badge">Short</span>}
+              {it.fromHn && <span className="badge">From Hacker News</span>}
             </div>
             <div className="actions">
               <button className="act" onClick={() => send(it.videoId, "like")}>Like</button>
               <button className="act" onClick={() => send(it.videoId, "dislike")}>Dislike</button>
               <button className="act" onClick={() => send(it.videoId, "less_like_this")}>Less like this</button>
               <button className="act" onClick={() => send(it.videoId, "hide_channel")}>Hide channel</button>
+              {it.fromHn &&
+                (following.has(it.videoId) ? (
+                  <span className="meta">Following {it.channel}</span>
+                ) : (
+                  <button className="act" onClick={() => follow(it.videoId)}>Follow channel</button>
+                ))}
             </div>
           </div>
         </article>

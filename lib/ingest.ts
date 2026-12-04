@@ -19,8 +19,9 @@ export async function syncChannels(
   f: Fetch = fetch,
 ): Promise<{ resolved: number; failed: string[] }> {
   const known = db.prepare("SELECT 1 FROM channels WHERE handle = ?");
+  // A channel first found through discovery has no handle yet: give it one when it joins the seed list.
   const insert = db.prepare(
-    "INSERT INTO channels (channel_id, handle, title, topic_note) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id) DO NOTHING",
+    "INSERT INTO channels (channel_id, handle, title, topic_note) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id) DO UPDATE SET handle = excluded.handle, topic_note = excluded.topic_note",
   );
   let resolved = 0;
   const failed: string[] = [];
@@ -40,7 +41,13 @@ export async function syncChannels(
 
 /** Read every channel's RSS feed and insert unseen videos. Idempotent on video_id. */
 export async function ingestFeeds(db: DatabaseSync, f: Fetch = fetch): Promise<{ added: number; failedFeeds: number }> {
-  const channels = db.prepare("SELECT channel_id FROM channels").all() as { channel_id: string }[];
+  // Seed channels plus followed ones. Discovered channels stay out of polling until they are followed.
+  const channels = db
+    .prepare(
+      `SELECT c.channel_id FROM channels c
+       WHERE c.handle IS NOT NULL OR EXISTS (SELECT 1 FROM followed_channels f WHERE f.channel_id = c.channel_id)`,
+    )
+    .all() as { channel_id: string }[];
   const insert = db.prepare(
     "INSERT INTO videos (video_id, channel_id, title, published_at, first_seen_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(video_id) DO NOTHING",
   );
