@@ -29,8 +29,8 @@ export async function discoverFromHn(
   );
   const insChannel = db.prepare("INSERT INTO channels (channel_id, handle, title) VALUES (?, NULL, ?) ON CONFLICT(channel_id) DO NOTHING");
   const insVideo = db.prepare(
-    `INSERT INTO videos (video_id, channel_id, title, published_at, views, likes, duration_sec, embeddable, enriched_at, first_seen_at, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'hn') ON CONFLICT(video_id) DO NOTHING`,
+    `INSERT INTO videos (video_id, channel_id, title, published_at, views, likes, duration_sec, vertical, embeddable, enriched_at, first_seen_at, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'hn') ON CONFLICT(video_id) DO NOTHING`,
   );
   let added = 0;
   let skipped = 0;
@@ -53,7 +53,7 @@ export async function discoverFromHn(
         continue;
       }
       if (!ch) insChannel.run(d.channelId, d.channelTitle ?? d.channelId);
-      added += Number(insVideo.run(d.videoId, d.channelId, d.title, d.publishedAt, d.views, d.likes, d.durationSec, stamp, stamp).changes);
+      added += Number(insVideo.run(d.videoId, d.channelId, d.title, d.publishedAt, d.views, d.likes, d.durationSec, d.vertical == null ? null : Number(d.vertical), stamp, stamp).changes);
     }
   }
   return { found: ids.length, added, skipped, failed: false };

@@ -59,6 +59,8 @@ function fakeFetch(calls: string[], opts: { hnDown?: boolean } = {}): typeof fet
           contentDetails: { duration: "PT12M5S" },
           statistics: { viewCount: "300", likeCount: "9" },
           status: { embeddable: DETAILS[id].embeddable },
+          // HNAAAAAAAAA is landscape, HNBBBBBBBBB is vertical.
+          player: id === "HNAAAAAAAAA" ? { embedWidth: "1778", embedHeight: "1000" } : { embedWidth: "563", embedHeight: "1000" },
         }));
       return Response.json({ items });
     }
@@ -112,6 +114,14 @@ describe("discoverFromHn", () => {
     const ch = db.prepare("SELECT handle, title FROM channels WHERE channel_id = 'UCH1'").get() as { handle: string | null; title: string };
     expect(ch.handle).toBeNull();
     expect(ch.title).toBe("Chan UCH1");
+  });
+
+  it("stores orientation at insert, since discovered videos are saved already enriched", async () => {
+    await discoverFromHn(db, fakeFetch(calls), NOW);
+    expect(db.prepare("SELECT video_id, vertical FROM videos ORDER BY video_id").all()).toEqual([
+      { video_id: "HNAAAAAAAAA", vertical: 0 },
+      { video_id: "HNBBBBBBBBB", vertical: 1 },
+    ]);
   });
 
   it("never adds videos from seed or hidden channels", async () => {

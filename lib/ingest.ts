@@ -70,7 +70,7 @@ const REFRESH_WINDOW_DAYS = 3;
 const REFRESH_AFTER_HOURS = 6;
 
 /**
- * Fill views/likes/duration/embeddable. Fails closed: a video missing from the API response
+ * Fill views/likes/duration/embeddable/orientation. Fails closed: a video missing from the API response
  * (private, deleted) is stamped enriched with embeddable = 0 and never qualifies for the feed.
  * Stats are refreshed only for recent videos so quota stays flat as the table grows.
  */
@@ -89,7 +89,7 @@ export async function enrichVideos(db: DatabaseSync, f: Fetch = fetch): Promise<
   ).map((r) => r.video_id);
 
   const upd = db.prepare(
-    "UPDATE videos SET views = ?, likes = ?, duration_sec = ?, embeddable = ?, enriched_at = ? WHERE video_id = ?",
+    "UPDATE videos SET views = ?, likes = ?, duration_sec = ?, embeddable = ?, vertical = COALESCE(?, vertical), enriched_at = ? WHERE video_id = ?",
   );
   const missing = db.prepare("UPDATE videos SET embeddable = 0, enriched_at = ? WHERE video_id = ?");
   let calls = 0;
@@ -108,7 +108,7 @@ export async function enrichVideos(db: DatabaseSync, f: Fetch = fetch): Promise<
     const got = new Set<string>();
     for (const d of details) {
       got.add(d.videoId);
-      upd.run(d.views, d.likes, d.durationSec, d.embeddable ? 1 : 0, stamp, d.videoId);
+      upd.run(d.views, d.likes, d.durationSec, d.embeddable ? 1 : 0, d.vertical == null ? null : Number(d.vertical), stamp, d.videoId);
     }
     for (const id of batch) if (!got.has(id)) missing.run(stamp, id);
   }

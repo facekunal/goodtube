@@ -26,7 +26,7 @@ Scoring uses the free [Simple Jev](https://featherless.ai/simple-jev/) demo by d
 
 1. `data/seed-channels.json` lists channel handles (a **draft** starter list, edit freely). Handles are resolved to `UC...` IDs on first ingest and cached in SQLite (`data/goodtube.db`).
 2. Ingest reads each channel's RSS feed (free), dedupes on video ID.
-3. Enrich calls `videos.list` in batches of 50 for views, likes, duration and `embeddable`. A video missing from the response is treated as not embeddable.
+3. Enrich calls `videos.list` in batches of 50 for views, likes, duration, `embeddable` and the player size (which tells landscape from vertical). A video missing from the response is treated as not embeddable.
 4. Cheap filters: not embeddable, already seen, hidden channel, under 20 seconds.
 5. The classifier scores topic fit, quality, clickbait and topic tags, one request per video, once. It writes no text, so there is no "why you're seeing this" line yet.
 6. Ranking: `quality x topic_fit x recency_decay x channel_weight x topic_weight x (1 + engagement)`, 3 per channel max, Shorts/long mix (default 30% Shorts; `POST /api/settings {"shortsRatio": 0.2}`).
@@ -44,4 +44,4 @@ npm test && npm run typecheck && npm run build
 
 - Starter channel list needs your approval.
 - Re-check the YouTube API policy on cached data and embed rules before relying on this long term.
-- Shorts detection is a duration heuristic (3 min or less) in `lib/shorts.ts`; a `UUSH` playlist check can replace it.
+- A Short is 3 minutes or less and not landscape (`lib/shorts.ts`). When YouTube reports no player size, length alone decides.
