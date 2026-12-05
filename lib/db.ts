@@ -24,9 +24,14 @@ CREATE TABLE IF NOT EXISTS videos (
   embeddable INTEGER NOT NULL DEFAULT 0,
   enriched_at TEXT,
   first_seen_at TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'seed',
   vertical INTEGER
 );
 CREATE INDEX IF NOT EXISTS videos_published ON videos(published_at);
+CREATE TABLE IF NOT EXISTS followed_channels (
+  channel_id TEXT PRIMARY KEY,
+  followed_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS scores (
   video_id TEXT PRIMARY KEY,
   topic_fit REAL NOT NULL,
@@ -63,6 +68,15 @@ CREATE TABLE IF NOT EXISTS settings (
 `;
 
 /**
+ * Additive, idempotent upgrades for databases created by earlier versions. Runs on every open.
+ * It never drops or rewrites rows: the new column defaults existing videos to 'seed'.
+ */
+export function migrate(db: DatabaseSync): void {
+  const cols = new Set((db.prepare("PRAGMA table_info(videos)").all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has("source")) db.exec("ALTER TABLE videos ADD COLUMN source TEXT NOT NULL DEFAULT 'seed'");
+}
+
+/**
  * Databases made before `videos.vertical` existed: add it, and clear enriched_at on short videos so the
  * next enrich checks their orientation. Runs once, because the column exists afterwards.
  */
@@ -84,6 +98,7 @@ export function openDb(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  migrate(db);
   addVerticalColumn(db);
   return db;
 }

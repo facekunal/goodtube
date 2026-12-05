@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fmt, loadFeed, noticeMessage, parseFeed, sendFeedback } from "@/components/feed/model";
+import { fmt, followChannel, loadFeed, noticeMessage, parseFeed, sendFeedback } from "@/components/feed/model";
 
-const item = { videoId: "abc", title: "T", channel: "C", thumbnail: "https://i.ytimg.com/vi/abc/hq.jpg", isShort: false, durationSec: 600 };
+const item = { videoId: "abc", title: "T", channel: "C", channelId: "UC1", fromHn: false, thumbnail: "https://i.ytimg.com/vi/abc/hq.jpg", isShort: false, durationSec: 600 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("fmt", () => {
@@ -95,6 +95,27 @@ describe("sendFeedback", () => {
   it("reports failure when the request throws", async () => {
     expect(
       await sendFeedback("abc", "like", async () => {
+        throw new TypeError("fetch failed");
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("followChannel", () => {
+  it("posts the video id as JSON to /api/follow", async () => {
+    let seen: { url: string; method?: string; body: unknown } | undefined;
+    const ok = await followChannel("abc", async (url, init) => {
+      seen = { url: String(url), method: init?.method, body: JSON.parse(String(init?.body)) };
+      return json({ ok: true });
+    });
+    expect(ok).toBe(true);
+    expect(seen).toEqual({ url: "/api/follow", method: "POST", body: { videoId: "abc" } });
+  });
+
+  it("reports failure when refused or when the request throws", async () => {
+    expect(await followChannel("nope", async () => json({ error: "unknown video" }, 404))).toBe(false);
+    expect(
+      await followChannel("abc", async () => {
         throw new TypeError("fetch failed");
       }),
     ).toBe(false);

@@ -11,6 +11,11 @@ const DEFAULT_REFRESH_MINUTES = 30;
 const MIN_REFRESH_MINUTES = 5;
 const MAX_REFRESH_MINUTES = 1440;
 
+/** Hacker News discovery is on unless HN_DISCOVERY is set to "off". */
+export function hnDiscoveryEnabled(raw = process.env.HN_DISCOVERY): boolean {
+  return raw?.trim().toLowerCase() !== "off";
+}
+
 export function refreshMinutes(raw = process.env.RSS_REFRESH_MINUTES): number {
   if (!raw?.trim()) return DEFAULT_REFRESH_MINUTES;
   const n = Number(raw);

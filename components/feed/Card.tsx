@@ -7,11 +7,15 @@ export function Card({
   playing,
   onPlay,
   onAction,
+  following,
+  onFollow,
 }: {
   item: Item;
   playing: boolean;
   onPlay: () => void;
   onAction: (kind: FeedbackKind) => void;
+  following: boolean;
+  onFollow: () => void;
 }) {
   return (
     <article className={item.isShort ? "card short" : "card"}>
@@ -21,8 +25,9 @@ export function Card({
         <div className="meta">
           {item.channel} · {fmt(item.durationSec)}
           {item.isShort && <span className="badge">Short</span>}
+          {item.fromHn && <span className="badge">From Hacker News</span>}
         </div>
-        <Actions onAction={onAction} />
+        <Actions onAction={onAction} follow={item.fromHn ? { channel: item.channel, following, onFollow } : undefined} />
       </div>
     </article>
   );

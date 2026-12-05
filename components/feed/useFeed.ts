@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadFeed, sendFeedback, type Feed, type FeedbackKind, type Notice } from "./model";
+import { followChannel, loadFeed, sendFeedback, type Feed, type FeedbackKind, type Notice } from "./model";
 
 export function useFeed() {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [playing, setPlaying] = useState<string | null>(null); // one iframe at a time
   const [notice, setNotice] = useState<Notice | null>(null);
+
+  const [following, setFollowing] = useState<Set<string>>(new Set()); // video ids whose channel was followed this session
 
   const load = useCallback(async () => {
     const next = await loadFeed();
@@ -45,5 +47,9 @@ export function useFeed() {
 
   const play = useCallback((videoId: string) => setPlaying(videoId), []);
 
-  return { feed, playing, play, send, load, notice };
+  const follow = useCallback(async (videoId: string) => {
+    if (await followChannel(videoId)) setFollowing((s) => new Set(s).add(videoId));
+  }, []);
+
+  return { feed, playing, play, send, load, notice, following, follow };
 }

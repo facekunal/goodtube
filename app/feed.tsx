@@ -7,7 +7,7 @@ import { noticeMessage, type Feed, type FeedbackKind } from "@/components/feed/m
 import { useFeed } from "@/components/feed/useFeed";
 
 export default function FeedView() {
-  const { feed, playing, play, send, load, notice } = useFeed();
+  const { feed, playing, play, send, load, notice, following, follow } = useFeed();
 
   function retry() {
     if (notice?.kind === "action") void send(notice.videoId, notice.action);
@@ -19,7 +19,7 @@ export default function FeedView() {
   return (
     <>
       {notice && <ErrorBanner message={noticeMessage(notice)} onRetry={retry} />}
-      <FeedBody feed={feed} playing={playing} onPlay={play} onAction={send} />
+      <FeedBody feed={feed} playing={playing} following={following} onPlay={play} onAction={send} onFollow={follow} />
     </>
   );
 }
@@ -27,13 +27,17 @@ export default function FeedView() {
 function FeedBody({
   feed,
   playing,
+  following,
   onPlay,
   onAction,
+  onFollow,
 }: {
   feed: Feed;
   playing: string | null;
+  following: Set<string>;
   onPlay: (videoId: string) => void;
   onAction: (videoId: string, kind: FeedbackKind) => void;
+  onFollow: (videoId: string) => void;
 }) {
   if (feed.status === "building") return <FeedState kind="building" />;
   if (feed.status === "empty") return <FeedState kind="empty" />;
@@ -49,6 +53,8 @@ function FeedBody({
             playing={playing === it.videoId}
             onPlay={() => onPlay(it.videoId)}
             onAction={(kind) => onAction(it.videoId, kind)}
+            following={following.has(it.videoId)}
+            onFollow={() => onFollow(it.videoId)}
           />
         ))}
       </div>

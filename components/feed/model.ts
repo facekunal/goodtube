@@ -2,9 +2,11 @@ export interface Item {
   videoId: string;
   title: string;
   channel: string;
+  channelId: string;
   thumbnail: string;
   isShort: boolean;
   durationSec: number | null;
+  fromHn: boolean;
 }
 
 export type Feed = { status: "building" } | { status: "empty" } | { status: "ready"; date: string; items: Item[] };
@@ -27,8 +29,10 @@ function isItem(x: unknown): x is Item {
     typeof i.videoId === "string" &&
     typeof i.title === "string" &&
     typeof i.channel === "string" &&
+    typeof i.channelId === "string" &&
     typeof i.thumbnail === "string" &&
     typeof i.isShort === "boolean" &&
+    typeof i.fromHn === "boolean" &&
     (i.durationSec === null || typeof i.durationSec === "number")
   );
 }
@@ -63,6 +67,20 @@ export async function sendFeedback(videoId: string, kind: FeedbackKind, fetchFn:
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ videoId, kind }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Follows the channel of one video. Resolves to false when the request fails or the server refuses it. */
+export async function followChannel(videoId: string, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await fetchFn("/api/follow", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ videoId }),
     });
     return res.ok;
   } catch {

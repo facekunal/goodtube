@@ -13,6 +13,8 @@ export interface Candidate {
   topics: string[];
   channelWeight: number;
   channelMedianViews: number | null;
+  /** 'seed' (default) or 'hn'. Hacker News finds are capped per page by RankOptions.maxHn. */
+  source?: string;
 }
 
 export interface RankOptions {
@@ -21,6 +23,8 @@ export interface RankOptions {
   shortsRatio: number;
   now?: number;
   topicWeights: Map<string, number>;
+  /** Most Hacker News finds allowed on one page. Unlimited when omitted. */
+  maxHn?: number;
 }
 
 const HALF_LIFE_DAYS = 3;
@@ -46,6 +50,8 @@ export function rankAndMix(cands: Candidate[], o: RankOptions): Candidate[] {
     .map((x) => x.c);
 
   const perChannel = new Map<string, number>();
+  const maxHn = o.maxHn ?? Infinity;
+  let hnChosen = 0;
   const chosen: Candidate[] = [];
   const take = (pool: Candidate[], limit: number) => {
     for (const c of pool) {
@@ -53,7 +59,10 @@ export function rankAndMix(cands: Candidate[], o: RankOptions): Candidate[] {
       if (chosen.includes(c)) continue;
       const n = perChannel.get(c.channelId) ?? 0;
       if (n >= o.perChannelCap) continue;
+      const hn = c.source === "hn";
+      if (hn && hnChosen >= maxHn) continue;
       perChannel.set(c.channelId, n + 1);
+      if (hn) hnChosen++;
       chosen.push(c);
       limit--;
     }
