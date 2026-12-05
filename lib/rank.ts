@@ -4,6 +4,7 @@ export interface Candidate {
   videoId: string;
   channelId: string;
   durationSec: number | null;
+  vertical?: number | null;
   publishedAt: string;
   views: number | null;
   topicFit: number;
@@ -57,8 +58,8 @@ export function rankAndMix(cands: Candidate[], o: RankOptions): Candidate[] {
       limit--;
     }
   };
-  const shorts = scored.filter((c) => isShort({ durationSec: c.durationSec }));
-  const longs = scored.filter((c) => !isShort({ durationSec: c.durationSec }));
+  const shorts = scored.filter((c) => isShort(c));
+  const longs = scored.filter((c) => !isShort(c));
   const shortTarget = Math.round(o.size * o.shortsRatio);
   take(shorts, shortTarget);
   take(longs, o.size - shortTarget);
