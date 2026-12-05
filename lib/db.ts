@@ -2,6 +2,7 @@ import "server-only";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
+import { SHORTS_MAX_SEC } from "./shorts";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS channels (
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS videos (
   duration_sec INTEGER,
   embeddable INTEGER NOT NULL DEFAULT 0,
   enriched_at TEXT,
-  first_seen_at TEXT NOT NULL
+  first_seen_at TEXT NOT NULL,
+  vertical INTEGER
 );
 CREATE INDEX IF NOT EXISTS videos_published ON videos(published_at);
 CREATE TABLE IF NOT EXISTS scores (
@@ -60,11 +62,29 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `;
 
+/**
+ * Databases made before `videos.vertical` existed: add it, and clear enriched_at on short videos so the
+ * next enrich checks their orientation. Runs once, because the column exists afterwards.
+ */
+function addVerticalColumn(db: DatabaseSync): void {
+  if (db.prepare("SELECT 1 FROM pragma_table_info('videos') WHERE name = 'vertical'").get()) return;
+  db.exec("BEGIN");
+  try {
+    db.exec("ALTER TABLE videos ADD COLUMN vertical INTEGER");
+    db.prepare("UPDATE videos SET enriched_at = NULL WHERE duration_sec <= ?").run(SHORTS_MAX_SEC);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
 export function openDb(file: string): DatabaseSync {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  addVerticalColumn(db);
   return db;
 }
 

@@ -17,6 +17,8 @@ export interface VideoDetails {
   likes: number | null;
   durationSec: number | null;
   embeddable: boolean;
+  /** Height >= width, from the player size. Null when YouTube reports no size. */
+  vertical: boolean | null;
 }
 
 /** Resolve @handle -> channel (1 quota unit). Returns null if not found. */
@@ -61,7 +63,7 @@ export function parseDuration(iso: string): number {
 export async function fetchVideoDetails(ids: string[], f: Fetch = fetch): Promise<VideoDetails[]> {
   if (ids.length === 0) return [];
   if (ids.length > 50) throw new Error("videos.list accepts at most 50 ids");
-  const url = `${API}/videos?part=contentDetails,statistics,status&id=${ids.join(",")}&key=${requireKey("YOUTUBE_API_KEY")}`;
+  const url = `${API}/videos?part=contentDetails,statistics,status,player&maxHeight=1000&id=${ids.join(",")}&key=${requireKey("YOUTUBE_API_KEY")}`;
   const res = await f(url);
   if (!res.ok) throw new Error(`videos.list failed: HTTP ${res.status}`);
   const json = (await res.json()) as {
@@ -70,6 +72,7 @@ export async function fetchVideoDetails(ids: string[], f: Fetch = fetch): Promis
       contentDetails?: { duration?: string };
       statistics?: { viewCount?: string; likeCount?: string };
       status?: { embeddable?: boolean };
+      player?: { embedWidth?: string; embedHeight?: string };
     }[];
   };
   return (json.items ?? []).map((it) => ({
@@ -78,5 +81,12 @@ export async function fetchVideoDetails(ids: string[], f: Fetch = fetch): Promis
     likes: it.statistics?.likeCount != null ? Number(it.statistics.likeCount) : null,
     durationSec: it.contentDetails?.duration ? parseDuration(it.contentDetails.duration) : null,
     embeddable: it.status?.embeddable === true,
+    vertical: isVertical(it.player),
   }));
+}
+
+function isVertical(player?: { embedWidth?: string; embedHeight?: string }): boolean | null {
+  const w = Number(player?.embedWidth);
+  const h = Number(player?.embedHeight);
+  return w > 0 && h > 0 ? h >= w : null;
 }

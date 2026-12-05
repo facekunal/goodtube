@@ -48,7 +48,7 @@ function loadCandidates(db: DatabaseSync, now: number): Candidate[] {
   const since = new Date(now - RECENT_DAYS * 86400e3).toISOString();
   const rows = db
     .prepare(
-      `SELECT v.video_id, v.channel_id, v.duration_sec, v.published_at, v.views,
+      `SELECT v.video_id, v.channel_id, v.duration_sec, v.vertical, v.published_at, v.views,
               s.topic_fit, s.quality, s.clickbait, s.topics, c.weight AS channel_weight
        FROM videos v
        JOIN scores s ON s.video_id = v.video_id
@@ -68,6 +68,7 @@ function loadCandidates(db: DatabaseSync, now: number): Candidate[] {
     videoId: r.video_id as string,
     channelId: r.channel_id as string,
     durationSec: r.duration_sec as number | null,
+    vertical: r.vertical as number | null,
     publishedAt: r.published_at as string,
     views: r.views as number | null,
     topicFit: r.topic_fit as number,
@@ -115,7 +116,7 @@ export function getFeed(db: DatabaseSync, now = Date.now()): FeedResult {
   // Read path applies hidden/embeddable/feedback filters again, so hiding a channel takes effect inside today's page.
   const rows = db
     .prepare(
-      `SELECT v.video_id, v.title, v.duration_sec, c.title AS channel
+      `SELECT v.video_id, v.title, v.duration_sec, v.vertical, c.title AS channel
        FROM daily_picks p
        JOIN videos v ON v.video_id = p.video_id
        JOIN channels c ON c.channel_id = v.channel_id
@@ -123,7 +124,7 @@ export function getFeed(db: DatabaseSync, now = Date.now()): FeedResult {
          AND v.video_id NOT IN (SELECT video_id FROM feedback WHERE kind IN ('dislike', 'less_like_this'))
        ORDER BY p.position`,
     )
-    .all(date) as { video_id: string; title: string; duration_sec: number | null; channel: string }[];
+    .all(date) as { video_id: string; title: string; duration_sec: number | null; vertical: number | null; channel: string }[];
   return {
     status: "ready",
     date,
@@ -132,7 +133,7 @@ export function getFeed(db: DatabaseSync, now = Date.now()): FeedResult {
       title: r.title,
       channel: r.channel,
       thumbnail: `https://i.ytimg.com/vi/${r.video_id}/hqdefault.jpg`,
-      isShort: isShort({ durationSec: r.duration_sec }),
+      isShort: isShort({ durationSec: r.duration_sec, vertical: r.vertical }),
       durationSec: r.duration_sec,
     })),
   };
