@@ -1,0 +1,43 @@
+# Runs a prebuilt image on a single host. Settings come from .env beside this file: see docs/deploy.md.
+name: goodtube
+
+services:
+  goodtube:
+    # No build: key, and never pull: the image is built elsewhere and loaded with `docker load`.
+    image: goodtube:${GOODTUBE_TAG:?set GOODTUBE_TAG in .env}
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      # These win over .env, so a copied development .env cannot move the app off the published port.
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      GOODTUBE_DB: /data/goodtube.db
+      TZ: ${TZ:?set TZ in .env}
+      NODE_OPTIONS: --max-old-space-size=192
+    ports:
+      # Loopback only. A bare "3000:3000" is reachable from outside and can bypass the host firewall.
+      - "127.0.0.1:${GOODTUBE_PORT:-3000}:3000"
+    volumes:
+      # The directory, not the database file: SQLite's WAL mode creates files beside it.
+      - type: bind
+        source: ${GOODTUBE_DATA_DIR:?set GOODTUBE_DATA_DIR in .env}
+        target: /data
+        bind:
+          create_host_path: false # a missing directory is an error, not a new one owned by root
+    # A first refresh peaks near 100 MiB; this leaves headroom and still protects a 1 GB host.
+    mem_limit: 384m
+    healthcheck:
+      # /api/health only. GET /api/feed can build the day's page and mark videos as seen.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
