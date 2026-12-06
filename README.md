@@ -18,9 +18,15 @@ The first ingest starts with the server, then repeats every 30 minutes (change w
 
 Set `PORT` to serve on another port. It works in the shell (`PORT=4000 npm run dev`), `.env.local` or `.env`, in that order of priority. Restart the server after changing either setting.
 
+Docker-only settings (`TZ`, `GOODTUBE_TAG`, `GOODTUBE_DATA_DIR`, `GOODTUBE_PORT`) are listed, commented out, in `.env.example` and explained in [docs/deploy.md](docs/deploy.md).
+
 `.env.local` is gitignored. Keys are read only in server code (`import "server-only"`); the browser never sees them.
 
 Scoring uses the free [Simple Jev](https://featherless.ai/simple-jev/) demo by default (beta, 2 requests per second, no key). It sends each video's channel name, title, length and view count to Featherless; your likes and history are not sent. For the hosted API, set `SCORER_URL`, `SCORER_API_KEY` and optionally `SCORER_MODEL` (see `.env.example`).
+
+## Deploy
+
+To run it always-on in Docker on a small VM, reached over Tailscale, see [docs/deploy.md](docs/deploy.md).
 
 ## How it works
 

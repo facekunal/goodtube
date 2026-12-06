@@ -1,0 +1,18 @@
+# An allowlist: Next can trace the whole project into the image, so only what the build needs gets in.
+# A new top-level directory the app needs (public/, for example) must be added here.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!instrumentation.ts
+!app
+!components
+!lib
+!data/seed-channels.json
+
+# Keep secrets and local databases out at any depth, including inside the directories above.
+**/.env*
+**/*.db
+**/*.db-*
+**/.DS_Store
